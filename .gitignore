@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Verktygets egna data (profiler, state, backuper)
+user_data/
+
+# Byggen och releaser
+build/
+dist/
+release/
+*.spec.bak
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
