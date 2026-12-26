@@ -9,19 +9,11 @@ import time
 from pathlib import Path
 
 from . import __version__
-from .activation import (
-    ActivationError,
-    activation_path,
-    clear_disabled,
-    is_game_running,
-    read_disabled,
-    write_disabled,
-)
 from .builtin import default_profiles
 from .catalog import Catalog, Package, scan
-from .logscan import LogSession, parse_log, verify_session
-from .models import MANUAL_PREFIX
+from .logscan import parse_log, verify_session
 from .paths import AnnoPaths, discover
+from .process import is_game_running
 from .profiles import (
     Profile,
     ProfileError,
@@ -30,6 +22,7 @@ from .profiles import (
     add_missing_dependencies,
     resolve,
 )
+from .stash import apply_plan, package_wanted_on, plan as plan_stash, restore_all
 from .state import StateStore
 
 
@@ -73,25 +66,21 @@ def _ensure_builtin(store: ProfileStore, state: StateStore) -> None:
 
 
 def _package_status(package: Package, profile: Profile | None, resolution: Resolution | None) -> str:
-    """Paketets status enligt profilen.
+    """Paketets status: vad profilen vill och om mappen just nu är pausad.
 
-    "på" / "på a/b"  – paketet är påslaget (b = vissa mods avstängda med disabledMods)
-    "delvis a/b (extraMods)" – paketet är av men enskilda mods i det är påslagna
-    "av"             – paketet är avstängt
+    "på" / "på a/b"      – paketet ska vara påslaget (a/b = mods på av totalt)
+    "på (pausad)"        – profilen vill ha paketet på, men mappen ligger i mods_disabled
+    "delvis k/… (extraMods)" – paketet är avstängt men enskilda mods i det är påslagna
+    "av" / "av (pausad)" – paketet ska vara avstängt
+    Utan profil visas bara "pausad" för paket i mods_disabled.
     """
     if profile is None or resolution is None:
-        return ""
-    if not package.mod_ids:
-        return "–"
-    selected = set(profile.packages)
-    on = (package.key in selected) if profile.base == "none" else (package.key not in selected)
-    if on:
+        return "pausad" if package.stashed else ""
+    if package_wanted_on(profile, package, resolution):
         active = sum(1 for mod_id in package.mod_ids if mod_id in resolution.enabled)
-        return "på" if active == len(package.mod_ids) else f"på {active}/{len(package.mod_ids)}"
-    extras = [mod_id for mod_id in package.mod_ids if mod_id in profile.extra_mods and mod_id in resolution.enabled]
-    if extras:
-        return f"delvis {len(extras)}/{len(package.mod_ids)} (extraMods)"
-    return "av"
+        text = "på" if active == len(package.mod_ids) else f"på {active}/{len(package.mod_ids)}"
+        return text + (" (pausad)" if package.stashed else "")
+    return "av" + (" (pausad)" if package.stashed else "")
 
 
 def _print_problems(resolution: Resolution, indent: str = "  ") -> None:
@@ -100,16 +89,14 @@ def _print_problems(resolution: Resolution, indent: str = "  ") -> None:
         print(f"{indent}[{tag}] {problem.message}")
 
 
-def _print_names(title: str, ids: list[str], catalog: Catalog | None, limit: int = 15) -> None:
-    if not ids:
+def _print_packages(title: str, packages: list[Package], limit: int = 15) -> None:
+    if not packages:
         return
-    print(f"  {title}: {len(ids)}")
-    shown = ids if len(ids) <= limit else ids[:limit]
-    for mod_id in shown:
-        mod = catalog.mods.get(mod_id) if catalog else None
-        print(f"      - {mod.name} ({mod_id})" if mod else f"      - {mod_id}")
-    if len(ids) > limit:
-        print(f"      ... och {len(ids) - limit} till")
+    print(f"  {title}: {len(packages)}")
+    for package in packages[:limit]:
+        print(f"      - {package.title} ({package.key})")
+    if len(packages) > limit:
+        print(f"      ... och {len(packages) - limit} till")
 
 
 def _applied(state: StateStore) -> dict | None:
@@ -129,7 +116,8 @@ def cmd_scan(args: argparse.Namespace, paths: AnnoPaths, store: ProfileStore, st
     print(f"  mod.io:         {paths.modio_mods_dir or '(hittades inte)'}")
     print(f"  Verktygets data: {paths.data_dir}")
     print()
-    print(f"  Paket:  {len(catalog.packages)}  (mod.io {modio_count}, manuella {manual_count})")
+    stashed_count = sum(1 for p in catalog.packages.values() if p.stashed)
+    print(f"  Paket:  {len(catalog.packages)}  (mod.io {modio_count}, manuella {manual_count}; pausade {stashed_count})")
     print(f"  Mods:   {len(catalog.mods)} unika ModIDs")
     print(f"  Delade ModIDs: {len(catalog.duplicates)} finns i flera paket (laddaren laddar bara en kopia)")
     print(f"  Fel:    {len(catalog.errors)} modinfo.json gick inte att läsa")
@@ -186,8 +174,10 @@ def cmd_mods(args: argparse.Namespace, paths: AnnoPaths, store: ProfileStore, st
     _print_table(["NYCKEL", "KÄLLA", "STATUS", "MODS", "TITEL"], rows, frozenset({3}))
     if resolution is not None:
         print(f"\nMods: {len(resolution.enabled)} på · {len(resolution.disabled)} av")
-        print("Status: på = paketet är påslaget · på a/b = vissa mods avstängda med disabledMods ·")
-        print("        delvis a/b (extraMods) = paketet är av men enskilda mods är på · av = paketet är avstängt")
+        print("Status: på = paketet ska vara påslaget · på a/b = paketet är på men en del av dess mods är avstängda")
+        print("        av = paketet ska vara avstängt · (pausad) = mappen ligger i mods_disabled just nu")
+    else:
+        print("\nStatus: pausad = mappen ligger i mods_disabled och laddas inte")
     return 0
 
 
@@ -279,94 +269,91 @@ def cmd_apply(args: argparse.Namespace, paths: AnnoPaths, store: ProfileStore, s
         print("\nAvbryter: åtgärda felen ovan, kör med --fix för att komplettera beroenden, eller --force för att tillämpa ändå.")
         return 2
 
-    previous = _applied(state)
-    previous_ids: set[str] = set(previous.get("disabledIds") or []) if previous else set()
-    newly_off = sorted(resolution.disabled - previous_ids)
-    newly_on = sorted(previous_ids - resolution.disabled)
+    stash_plan = plan_stash(profile, catalog, resolution)
+    paused_mods = sum(len(package.mod_ids) for package in stash_plan.pause)
+    restored_mods = sum(len(package.mod_ids) for package in stash_plan.restore)
+    print("\n  Ändringar mot hur mapparna ligger nu:")
+    print(f"    Pausas (flyttas till mods_disabled): {len(stash_plan.pause)} paket · {paused_mods} mods")
+    _print_packages("Pausas", stash_plan.pause)
+    print(f"    Återaktiveras (flyttas tillbaka till mods): {len(stash_plan.restore)} paket · {restored_mods} mods")
+    _print_packages("Återaktiveras", stash_plan.restore)
+    if stash_plan.notes:
+        print("  Observera:")
+        for note in stash_plan.notes:
+            print(f"    - {note}")
 
-    if previous:
-        print(f"\n  Jämfört med senast tillämpade '{previous.get('profile')}':")
-    else:
-        print("\n  Ingen profil har tillämpats tidigare (jämför mot allt påslaget):")
-    print(f"    Stängs av: {len(newly_off)} mods · Slås på igen: {len(newly_on)} mods")
-    _print_names("Nya avstängningar", newly_off, catalog, limit=12)
-    _print_names("Nya aktiveringar", newly_on, catalog, limit=12)
-
-    path = activation_path(paths.user_mods_dir)
     if args.dry_run:
-        print(f"\nTorrkörning: skulle skriva {len(resolution.disabled)} avstängda ModIDs till {path}. Inget ändrades.")
+        print("\nTorrkörning: inga mappar flyttades.")
         return 0
 
     if is_game_running() and not args.force:
-        print("\nAvbryter: Anno 1800 verkar köra. Stäng spelet och försök igen (ändringen gäller ändå först vid nästa uppstart).")
+        print("\nAvbryter: Anno 1800 verkar köra. Stäng spelet och försök igen.")
         return 2
 
-    result = write_disabled(path, resolution.disabled, backup_dir=paths.backups_dir)
+    if stash_plan.empty:
+        print("\nInget att flytta – mapparna matchar redan profilen.")
+    else:
+        result = apply_plan(paths, catalog, stash_plan)
+        for problem in result.problems:
+            print(f"  [VARNING] {problem}")
+        print(f"\n  Pausade: {len(result.paused)} paket · Återaktiverade: {len(result.restored)} paket")
+        if result.problems and not result.paused and not result.restored:
+            print("\nKunde inte flytta något – se varningarna ovan.")
+            return 1
+
     current = state.load()
+    paused_now = sorted(package.key for package in scan(paths).packages.values() if package.stashed)
     current["applied"] = {
         "profile": profile.slug,
         "title": profile.title,
         "at": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "mechanism": "activation-file",
-        "file": str(result.path),
-        "disabledIds": sorted(resolution.disabled),
+        "mechanism": "stash",
+        "paused": paused_now,
     }
     state.save(current)
 
-    print()
-    if result.created:
-        print(f"  Skrev {result.path} (ny fil).")
-    else:
-        print(f"  Uppdaterade {result.path}.")
-        if result.backup:
-            print(f"  Tidigare version sparad som {result.backup}.")
     print("\nKlart. Starta Anno 1800 – ändringen gäller från nästa uppstart.")
     print("Kontrollera efteråt med:  anno-mod verify")
     return 0
 
 
 def cmd_reset(args: argparse.Namespace, paths: AnnoPaths, store: ProfileStore, state: StateStore) -> int:
-    path = activation_path(paths.user_mods_dir)
+    catalog = scan(paths)
+    stashed = [package for package in catalog.sorted_packages() if package.stashed]
     current = state.load()
-    if is_game_running() and not args.force and path.exists():
+    if not stashed:
+        current["applied"] = None
+        state.save(current)
+        print("Inga pausade paket – alla mods är redan påslagna.")
+        return 0
+    if is_game_running() and not args.force:
         print("Avbryter: Anno 1800 verkar köra. Stäng spelet och försök igen.")
         return 2
-    try:
-        deleted = clear_disabled(path, backup_dir=paths.backups_dir)
-    except ActivationError as exc:
-        print(f"Fel: {exc}", file=sys.stderr)
-        return 2
+    result = restore_all(paths, catalog)
+    for problem in result.problems:
+        print(f"  [VARNING] {problem}")
+    print(f"Återaktiverade {len(result.restored)} pausade paket – alla mods laddas som vanligt igen vid nästa uppstart.")
+    if result.problems and not result.restored:
+        return 1
     current["applied"] = None
     state.save(current)
-    if deleted:
-        print("Aktiveringsfilen är borttagen – alla mods laddas som vanligt igen vid nästa uppstart.")
-    elif path.exists():
-        print("disabledIds är borttagna ur aktiveringsfilen – alla mods laddas som vanligt igen vid nästa uppstart.")
-    else:
-        print("Ingen aktiveringsfil fanns – inget att återställa.")
     return 0
 
 
 def cmd_status(args: argparse.Namespace, paths: AnnoPaths, store: ProfileStore, state: StateStore) -> int:
-    path = activation_path(paths.user_mods_dir)
+    catalog = scan(paths)
+    stashed = [package for package in catalog.sorted_packages() if package.stashed]
     print(f"Anno 1800 körs just nu: {'ja' if is_game_running() else 'nej'}")
-    print(f"Aktiveringsfil: {path}")
-    try:
-        doc_ids = read_disabled(path)
-    except ActivationError as exc:
-        print(f"  FEL: {exc}")
-    else:
-        if path.exists():
-            print(f"  Finns · {len(doc_ids)} avstängda ModIDs")
-        else:
-            print("  Finns inte (alla mods är på)")
+    print(f"Pausade paket: {len(stashed)} av {len(catalog.packages)} (mappar i mods_disabled)")
+    for package in stashed[:10]:
+        print(f"  - {package.title} ({package.key})")
+    if len(stashed) > 10:
+        print(f"  ... och {len(stashed) - 10} till")
     applied = _applied(state)
     if applied:
         print(f"Tillämpad profil: {applied.get('profile')} ({applied.get('title')}) sedan {applied.get('at')}")
     else:
         print("Tillämpad profil: ingen")
-    backups = sorted(paths.backups_dir.glob("activations-*.json")) if paths.backups_dir.is_dir() else []
-    print(f"Backuper: {len(backups)} i {paths.backups_dir}")
     session = parse_log(paths.log_path)
     if session is None:
         print(f"Logg: {paths.log_path} (ingen 'Load mods'-rad hittades)")
@@ -430,7 +417,7 @@ def cmd_delete(args: argparse.Namespace, paths: AnnoPaths, store: ProfileStore, 
     print(f"Profilen '{slug}' är borttagen.")
     applied = _applied(state)
     if applied and applied.get("profile") == slug:
-        print("Obs: profilen var tillämpad. Aktiveringsfilen är oförändrad – tillämpa en annan profil eller kör 'anno-mod reset'.")
+        print("Obs: profilen var tillämpad. Pausade paket är oförändrade – tillämpa en annan profil eller kör 'anno-mod reset'.")
     return 0
 
 
@@ -491,18 +478,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--packages", action="store_true", help="Lista paketen som är på")
     p.set_defaults(func=cmd_show)
 
-    p = sub.add_parser("apply", help="Tillämpa en profil (skriver aktiveringsfilen)")
+    p = sub.add_parser("apply", help="Tillämpa en profil (pausar/återaktiverar paket via mods_disabled)")
     p.add_argument("slug", metavar="SLUG")
     p.add_argument("--dry-run", action="store_true", help="Visa bara vad som skulle hända")
     p.add_argument("--fix", action="store_true", help="Slå på saknade beroenden i profilen först")
     p.add_argument("--force", action="store_true", help="Tillämpa även om fel finns eller spelet körs")
     p.set_defaults(func=cmd_apply)
 
-    p = sub.add_parser("reset", help="Ta bort aktiveringsfilen (alla mods på igen)")
+    p = sub.add_parser("reset", help="Återaktivera alla pausade paket (tömmer mods_disabled)")
     p.add_argument("--force", action="store_true", help="Kör även om spelet verkar köra")
     p.set_defaults(func=cmd_reset)
 
-    p = sub.add_parser("status", help="Visa läget: aktiveringsfil, tillämpad profil, logg")
+    p = sub.add_parser("status", help="Visa läget: pausade paket, tillämpad profil, logg")
     p.set_defaults(func=cmd_status)
 
     p = sub.add_parser("verify", help="Jämför senaste modladdningen i loggen med profilen")
@@ -535,7 +522,7 @@ def main(argv: list[str] | None = None) -> int:
     state = StateStore(paths.state_path)
     try:
         return int(args.func(args, paths, store, state))
-    except (ProfileError, ActivationError) as exc:
+    except ProfileError as exc:
         print(f"Fel: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

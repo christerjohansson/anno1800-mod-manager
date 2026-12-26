@@ -26,7 +26,11 @@ from .paths import AnnoPaths
 
 @dataclass(frozen=True)
 class Package:
-    """En mapp som laddaren skannar: ett mod.io-paket eller en manuell mod."""
+    """Ett mod.io-paket eller en manuell mod (mapp eller zip).
+
+    `stashed` är True när paketet ligger i mods_disabled och alltså är pausat
+    (osynligt för laddaren). `path` är då sökvägen i pausmappen.
+    """
 
     key: str
     source: str
@@ -34,6 +38,7 @@ class Package:
     folder: str
     path: Path
     mod_ids: tuple[str, ...] = ()
+    stashed: bool = False
 
 
 @dataclass(frozen=True)
@@ -95,6 +100,8 @@ def scan(paths: AnnoPaths) -> Catalog:
         _scan_manual_dir(paths.user_mods_dir, catalog)
     else:
         catalog.warnings.append(f"Manuella mods-mappen saknas: {paths.user_mods_dir}")
+    if paths.manual_stash_dir.is_dir():
+        _scan_manual_dir(paths.manual_stash_dir, catalog, stashed=True)
     game_mods_dir = paths.game_mods_dir
     if game_mods_dir is not None and game_mods_dir.is_dir():
         _scan_manual_dir(game_mods_dir, catalog)
@@ -124,6 +131,7 @@ def _scan_modio(paths: AnnoPaths, catalog: Catalog) -> None:
     mods_dir = paths.modio_mods_dir
     assert mods_dir is not None
     seen_folders: set[str] = set()
+    stash_dir = paths.modio_stash_dir
     for entry in _read_modio_state(paths):
         raw_id = entry.get("ID")
         if not isinstance(raw_id, int):
@@ -131,13 +139,20 @@ def _scan_modio(paths: AnnoPaths, catalog: Catalog) -> None:
         key = str(raw_id)
         raw_path = entry.get("PathOnDisk")
         folder = Path(raw_path) if isinstance(raw_path, str) and raw_path.strip() else mods_dir / key
+        stashed_folder = stash_dir / key if stash_dir is not None else None
         profile = entry.get("Profile") if isinstance(entry.get("Profile"), dict) else {}
         title = _clean_title(str(profile.get("name") or "")) or folder.name
-        if not folder.is_dir():
+        stashed = False
+        if folder.is_dir():
+            if stashed_folder is not None and stashed_folder.is_dir():
+                catalog.warnings.append(f"Paket {key} ({title}) finns i både mods och mods_disabled – använder mods.")
+            seen_folders.add(folder.name.casefold())
+        elif stashed_folder is not None and stashed_folder.is_dir():
+            folder, stashed = stashed_folder, True
+        else:
             catalog.warnings.append(f"Paket {key} ({title}) är registrerat men mappen saknas: {folder}")
             continue
-        seen_folders.add(folder.name.casefold())
-        _scan_package_folder(catalog, key, SOURCE_MODIO, title, folder)
+        _scan_package_folder(catalog, key, SOURCE_MODIO, title, folder, stashed=stashed)
 
     # Mappar som finns på disk men saknas i state.json (t.ex. om metadata saknas).
     for child in sorted(mods_dir.iterdir(), key=lambda p: p.name.casefold()):
@@ -145,9 +160,15 @@ def _scan_modio(paths: AnnoPaths, catalog: Catalog) -> None:
             continue
         catalog.warnings.append(f"Mappen {child.name} finns i mods men saknas i mod.io:s state.json – läses ändå.")
         _scan_package_folder(catalog, child.name, SOURCE_MODIO, child.name, child)
+    if stash_dir is not None and stash_dir.is_dir():
+        for child in sorted(stash_dir.iterdir(), key=lambda p: p.name.casefold()):
+            if not child.is_dir() or child.name in catalog.packages or child.name.startswith("."):
+                continue
+            catalog.warnings.append(f"Pausmappen mods_disabled\\{child.name} saknas i mod.io:s state.json – läses ändå som pausad.")
+            _scan_package_folder(catalog, child.name, SOURCE_MODIO, child.name, child, stashed=True)
 
 
-def _scan_package_folder(catalog: Catalog, key: str, source: str, title: str, folder: Path) -> None:
+def _scan_package_folder(catalog: Catalog, key: str, source: str, title: str, folder: Path, *, stashed: bool = False) -> None:
     mod_ids: list[str] = []
     for info_path in sorted(folder.rglob("modinfo.json")):
         mod_dir = info_path.parent
@@ -167,7 +188,9 @@ def _scan_package_folder(catalog: Catalog, key: str, source: str, title: str, fo
         if mod.mod_id not in mod_ids:
             mod_ids.append(mod.mod_id)
         _register_mod(catalog, mod)
-    catalog.packages[key] = Package(key=key, source=source, title=title, folder=folder.name, path=folder, mod_ids=tuple(mod_ids))
+    catalog.packages[key] = Package(
+        key=key, source=source, title=title, folder=folder.name, path=folder, mod_ids=tuple(mod_ids), stashed=stashed
+    )
     if not mod_ids and not any(e.package_key == key for e in catalog.errors):
         catalog.warnings.append(f"Paketet {title} ({key}) innehåller ingen läsbar modinfo.json.")
 
@@ -185,7 +208,7 @@ def _register_mod(catalog: Catalog, mod: ModEntry) -> None:
 # --------------------------------------------------------------------------- manuella
 
 
-def _scan_manual_dir(mods_dir: Path, catalog: Catalog) -> None:
+def _scan_manual_dir(mods_dir: Path, catalog: Catalog, *, stashed: bool = False) -> None:
     for child in sorted(mods_dir.iterdir(), key=lambda p: p.name.casefold()):
         name = child.name
         if name.startswith("."):
@@ -195,18 +218,19 @@ def _scan_manual_dir(mods_dir: Path, catalog: Catalog) -> None:
             continue
         key = MANUAL_PREFIX + name
         if key in catalog.packages:
-            catalog.warnings.append(f"'{name}' finns i både Dokument-mods och spelets mods-mapp – hoppar över spelets kopia.")
+            where = "pausmappen" if stashed else "en annan modsmapp"
+            catalog.warnings.append(f"'{name}' finns redan (annan kopia används) – hoppar över kopian i {where}.")
             continue
         if child.is_dir():
             before = len(catalog.errors)
-            _scan_package_folder(catalog, key, SOURCE_MANUAL, name, child)
+            _scan_package_folder(catalog, key, SOURCE_MANUAL, name, child, stashed=stashed)
             if not catalog.packages[key].mod_ids and len(catalog.errors) == before:
                 catalog.warnings.append(f"Ingen modinfo.json hittades i den manuella mappen '{name}'.")
         elif child.is_file() and child.suffix.lower() == ".zip":
-            _scan_manual_zip(child, catalog)
+            _scan_manual_zip(child, catalog, stashed=stashed)
 
 
-def _scan_manual_zip(zip_path: Path, catalog: Catalog) -> None:
+def _scan_manual_zip(zip_path: Path, catalog: Catalog, *, stashed: bool = False) -> None:
     key = MANUAL_PREFIX + zip_path.name
     mod_ids: list[str] = []
     try:
@@ -239,4 +263,6 @@ def _scan_manual_zip(zip_path: Path, catalog: Catalog) -> None:
     except (OSError, zipfile.BadZipFile) as exc:
         catalog.warnings.append(f"Zip-filen {zip_path.name} kunde inte läsas: {exc}")
         return
-    catalog.packages[key] = Package(key=key, source=SOURCE_MANUAL, title=zip_path.name, folder=zip_path.name, path=zip_path, mod_ids=tuple(mod_ids))
+    catalog.packages[key] = Package(
+        key=key, source=SOURCE_MANUAL, title=zip_path.name, folder=zip_path.name, path=zip_path, mod_ids=tuple(mod_ids), stashed=stashed
+    )

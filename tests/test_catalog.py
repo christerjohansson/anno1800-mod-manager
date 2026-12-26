@@ -117,6 +117,39 @@ class CatalogTests(FakeAnnoTestCase):
         self.assertIn("game_mod", catalog.mods)
         self.assertEqual(catalog.packages[MANUAL_PREFIX + "[X] Spelmod"].path, game_dir / "mods" / "[X] Spelmod")
 
+    def test_stashed_modio_package_is_found_in_mods_disabled(self) -> None:
+        self.add_modio_package(800, "Pausad", {"[P] P": modinfo("pausad_mod", "Pausad")})
+        stash = self.paths.modio_stash_dir
+        stash.mkdir(parents=True)
+        (self.modio_mods / "800").rename(stash / "800")
+        catalog = scan(self.paths)
+        package = catalog.packages["800"]
+        self.assertTrue(package.stashed)
+        self.assertEqual(package.path, stash / "800")
+        self.assertIn("pausad_mod", catalog.mods)
+        self.assertEqual(catalog.warnings, [])
+
+    def test_stashed_manual_folder_and_zip(self) -> None:
+        self.add_manual_mod("[Misc] Pausad", modinfo("pausad_manuell", "Pausad manuell"))
+        self.add_manual_zip("PausadZip.zip", {"P/data": modinfo("pausad_zip", "Pausad zip")})
+        stash = self.paths.manual_stash_dir
+        stash.mkdir(parents=True)
+        (self.user_mods / "[Misc] Pausad").rename(stash / "[Misc] Pausad")
+        (self.user_mods / "PausadZip.zip").rename(stash / "PausadZip.zip")
+        catalog = scan(self.paths)
+        self.assertTrue(catalog.packages[MANUAL_PREFIX + "[Misc] Pausad"].stashed)
+        self.assertTrue(catalog.packages[MANUAL_PREFIX + "PausadZip.zip"].stashed)
+        self.assertEqual(set(catalog.mods), {"pausad_manuell", "pausad_zip"})
+
+    def test_copy_in_both_mods_and_stash_warns_and_prefers_live(self) -> None:
+        self.add_modio_package(810, "Dubblett", {"[D] D": modinfo("dubbel", "Dubbel")})
+        stash = self.paths.modio_stash_dir
+        stash.mkdir(parents=True)
+        write_modinfo(stash / "810" / "[D] D", modinfo("dubbel", "Dubbel"))
+        catalog = scan(self.paths)
+        self.assertFalse(catalog.packages["810"].stashed)
+        self.assertTrue(any("både mods och mods_disabled" in w for w in catalog.warnings))
+
     def test_dependents_of(self) -> None:
         self.add_modio_package(
             700,

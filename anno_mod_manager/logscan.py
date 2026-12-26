@@ -44,20 +44,26 @@ class LogSession:
 
 
 def parse_load_message(message: str) -> tuple[str, str, str, str] | None:
-    """Plockar isär "Load <namn> (<version>, <ModID>) from <sökväg>"."""
+    """Plockar isär "Load <namn> (<version>, <ModID>) from <sökväg>".
+
+    Namn, version och ModID kan själva innehålla parenteser, t.ex.
+    "Load [Gameplay] Warehouse Loading Ramps (x2) (1.0, Warehouse Loading Ramps (x2)) from …".
+    Därför delas raden från höger: sista ", " skiljer version från ModID.
+    """
     if not message.startswith("Load ") or " from " not in message:
         return None
     head, _, path = message[len("Load "):].rpartition(" from ")
     if not head.endswith(")"):
         return None
-    start = head.rfind(" (")
-    if start < 0:
+    inside = head[:-1]
+    comma = inside.rfind(", ")
+    if comma < 0:
         return None
-    inside = head[start + 2:-1]
-    version, comma, mod_id = inside.rpartition(", ")
-    if not comma or not mod_id.strip():
+    before, mod_id = inside[:comma], inside[comma + 2:].strip()
+    name, bracket, version = before.rpartition(" (")
+    if not bracket or not mod_id.strip():
         return None
-    return head[:start].strip(), version.strip(), mod_id.strip(), path.strip()
+    return name.strip(), version.strip(), mod_id.strip(), path.strip()
 
 
 def parse_log(path: Path) -> LogSession | None:

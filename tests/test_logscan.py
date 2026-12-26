@@ -27,6 +27,20 @@ class ParseLoadMessageTests(unittest.TestCase):
         parsed = parse_load_message("Load [Building] Diagonal Residences (Jakob) (1.10.1, jakob_diagonal_residences) from C:\\m\\x")
         self.assertEqual(parsed, ("[Building] Diagonal Residences (Jakob)", "1.10.1", "jakob_diagonal_residences", "C:\\m\\x"))
 
+    def test_mod_id_with_parentheses(self) -> None:
+        parsed = parse_load_message(
+            "Load [Gameplay] Warehouse Loading Ramps (x2) (1.0, Warehouse Loading Ramps (x2)) from C:\\mods\\3309812\\[Gameplay] Warehouse Loading Ramps (x2)"
+        )
+        self.assertEqual(
+            parsed,
+            (
+                "[Gameplay] Warehouse Loading Ramps (x2)",
+                "1.0",
+                "Warehouse Loading Ramps (x2)",
+                "C:\\mods\\3309812\\[Gameplay] Warehouse Loading Ramps (x2)",
+            ),
+        )
+
     def test_unversioned(self) -> None:
         parsed = parse_load_message("Load Min mod (unversioned, min_mod) from D:\\m")
         self.assertEqual(parsed, ("Min mod", "unversioned", "min_mod", "D:\\m"))

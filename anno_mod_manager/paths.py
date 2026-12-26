@@ -136,6 +136,16 @@ class AnnoPaths:
         return self.modio_game_dir / "metadata" / "state.json" if self.modio_game_dir else None
 
     @property
+    def modio_stash_dir(self) -> Path | None:
+        """Pausade mod.io-paket: <mod.io>\\4169\\mods_disabled (utanför laddarens sökväg)."""
+        return self.modio_game_dir / "mods_disabled" if self.modio_game_dir else None
+
+    @property
+    def manual_stash_dir(self) -> Path:
+        """Pausade manuella mods: Dokument\\Anno 1800\\mods_disabled."""
+        return self.anno_dir / "mods_disabled"
+
+    @property
     def game_mods_dir(self) -> Path | None:
         return self.game_dir / "mods" if self.game_dir else None
 
