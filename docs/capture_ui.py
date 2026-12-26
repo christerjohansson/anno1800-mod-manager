@@ -162,6 +162,14 @@ def main() -> int:
         page.click('.nav-btn[data-view="about"]')
         shot("ui-om.png")
 
+        # Engelska är också valbart (SV/EN i sidopanelen).
+        page.click('.nav-btn[data-view="packages"]')
+        page.wait_for_timeout(200)
+        page.click('.lang-switch button[data-lang="en"]')
+        page.wait_for_timeout(350)
+        shot("ui-paket-en.png")
+        page.click('.lang-switch button[data-lang="sv"]')
+
         browser.close()
     return 0
 

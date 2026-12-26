@@ -53,7 +53,9 @@ Flikar: **Mods** (paketlista med reglage, sökfält, filter, statusbrickor PÅ/A
 - Reglagen i paketlistan ändrar profilen direkt (sparas i `user_data\profiles\`); summeringen och **Tillämpa**-knappens siffra visar vad som kommer att hända.
 - **Tillämpa profil** visar exakt vilka paket som pausas respektive återaktiveras och vägrar när spelet körs. Efteråt erbjuds **Verifiera mot loggen**.
 - **Ny profil** skapar en tom profil eller en kopia av en befintlig; **Återställ allt** tömmer `mods_disabled`.
-- Språkväxlare SV/EN i sidopanelen.
+- **Svenska och engelska** är valbara språk (SV/EN i sidopanelen); alla texter, knappar, dialoger och meddelanden finns i båda. Valet sparas i `localStorage` (`anno_mod_manager_lang`, standard svenska).
+
+![Paketlistan på engelska](docs/screenshots/ui-paket-en.png)
 
 Kör i utvecklingsmiljön (kräver `.venv` med `pip install -r requirements-ui.txt`):
 
