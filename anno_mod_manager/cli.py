@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from . import __version__
-from .builtin import default_profiles
+from .builtin import ensure_profiles
 from .catalog import Catalog, Package, scan
 from .logscan import parse_log, verify_session
 from .paths import AnnoPaths, discover
@@ -54,15 +54,7 @@ def _print_table(headers: list[str], rows: list[list[str]], right: frozenset[int
 
 
 def _ensure_builtin(store: ProfileStore, state: StateStore) -> None:
-    """Skapar standardprofilerna en gång, om inga profiler finns än."""
-    current = state.load()
-    if current.get("builtinsSeeded") and store.list():
-        return
-    for profile in default_profiles():
-        if not store.exists(profile.slug):
-            store.save(profile)
-    current["builtinsSeeded"] = True
-    state.save(current)
+    ensure_profiles(store, state)
 
 
 def _package_status(package: Package, profile: Profile | None, resolution: Resolution | None) -> str:

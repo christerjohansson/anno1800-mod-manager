@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anno Mod Manager</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-view="packages">
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <symbol id="i-gear" viewBox="0 0 24 24">
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </symbol>
+    <symbol id="i-box" viewBox="0 0 24 24">
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+      <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+      <line x1="12" y1="22.08" x2="12" y2="12"/>
+    </symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24">
+      <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+      <polyline points="2 17 12 22 22 17"/>
+      <polyline points="2 12 12 17 22 12"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      <polyline points="9 12 11 14 15 10"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10"/>
+      <line x1="12" y1="16" x2="12" y2="12"/>
+      <line x1="12" y1="8" x2="12.01" y2="8"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="8"/>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24">
+      <polyline points="6 9 12 15 18 9"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <line x1="12" y1="5" x2="12" y2="19"/>
+      <line x1="5" y1="12" x2="19" y2="12"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <polyline points="3 6 5 6 21 6"/>
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+    </symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24">
+      <polyline points="1 4 1 10 7 10"/>
+      <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24">
+      <polygon points="5 3 19 12 5 21 5 3"/>
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24">
+      <line x1="18" y1="6" x2="6" y2="18"/>
+      <line x1="6" y1="6" x2="18" y2="18"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+      <line x1="12" y1="9" x2="12" y2="13"/>
+      <line x1="12" y1="17" x2="12.01" y2="17"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <polyline points="20 6 9 17 4 12"/>
+    </symbol>
+  </svg>
+
+  <div class="app" id="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-gear"><svg class="icon"><use href="#i-gear"></use></svg></div>
+        <div class="brand-text">
+          <span class="brand-top">Anno 1800</span>
+          <span class="brand-name">Mod Manager</span>
+        </div>
+      </div>
+      <div class="brand-rule"><span></span><i></i><span></span></div>
+
+      <nav class="nav" aria-label="Huvudmeny">
+        <button class="nav-btn is-active" data-view="packages" type="button">
+          <svg class="icon"><use href="#i-box"></use></svg><span data-i18n="nav.packages"></span>
+        </button>
+        <button class="nav-btn" data-view="profiles" type="button">
+          <svg class="icon"><use href="#i-layers"></use></svg><span data-i18n="nav.profiles"></span>
+        </button>
+        <button class="nav-btn" data-view="verify" type="button">
+          <svg class="icon"><use href="#i-shield"></use></svg><span data-i18n="nav.verify"></span>
+        </button>
+        <button class="nav-btn" data-view="about" type="button">
+          <svg class="icon"><use href="#i-info"></use></svg><span data-i18n="nav.about"></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="run-state" id="run-state"><i class="dot"></i><span></span></div>
+        <div class="foot-counts" id="foot-counts"></div>
+        <div class="lang-switch" role="group" aria-label="Språk / Language">
+          <button type="button" data-lang="sv">SV</button><button type="button" data-lang="en">EN</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="toolbar" id="toolbar">
+        <div class="profile-pick">
+          <label class="label" for="profile-select" data-i18n="toolbar.profile"></label>
+          <div class="select-wrap"><select id="profile-select"></select></div>
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn btn-ghost" id="btn-new-profile" type="button">
+            <svg class="icon"><use href="#i-plus"></use></svg><span data-i18n="toolbar.new"></span>
+          </button>
+          <button class="btn btn-ghost btn-icon" id="btn-delete-profile" type="button" data-i18n-title="toolbar.delete">
+            <svg class="icon"><use href="#i-trash"></use></svg>
+          </button>
+        </div>
+        <div class="search-wrap" id="search-wrap">
+          <svg class="icon"><use href="#i-search"></use></svg>
+          <input id="search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="toolbar.search" aria-label="Sök">
+          <kbd>/</kbd>
+        </div>
+        <div class="toolbar-apply">
+          <button class="btn btn-ghost" id="btn-reset" type="button">
+            <svg class="icon"><use href="#i-undo"></use></svg><span data-i18n="toolbar.reset"></span>
+          </button>
+          <button class="btn btn-brass" id="btn-apply" type="button">
+            <svg class="icon"><use href="#i-play"></use></svg><span data-i18n="toolbar.apply"></span><em id="apply-pending" hidden></em>
+          </button>
+        </div>
+      </header>
+
+      <section class="view" id="view-packages" aria-live="polite">
+        <div class="status-strip" id="summary-strip"></div>
+        <div class="filters" id="filters" role="group"></div>
+        <div class="pkg-list" id="pkg-list"></div>
+      </section>
+
+      <section class="view" id="view-profiles" hidden>
+        <div class="view-head">
+          <h2 data-i18n="profiles.heading"></h2>
+          <p data-i18n="profiles.intro"></p>
+        </div>
+        <div class="profile-grid" id="profile-grid"></div>
+      </section>
+
+      <section class="view" id="view-verify" hidden>
+        <div class="view-head">
+          <h2 data-i18n="verify.heading"></h2>
+          <p data-i18n="verify.intro"></p>
+        </div>
+        <div class="verify-bar">
+          <div class="verify-profile"><span data-i18n="verify.forProfile"></span> <strong id="verify-profile-title"></strong></div>
+          <button class="btn btn-brass" id="btn-verify" type="button">
+            <svg class="icon"><use href="#i-shield"></use></svg><span id="btn-verify-label" data-i18n="verify.run"></span>
+          </button>
+        </div>
+        <div id="verify-result"></div>
+      </section>
+
+      <section class="view" id="view-about" hidden>
+        <div class="view-head">
+          <h2 data-i18n="about.heading"></h2>
+        </div>
+        <div class="about-card" id="about-card"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h3 id="modal-title"></h3>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

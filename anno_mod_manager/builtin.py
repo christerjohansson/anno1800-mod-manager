@@ -7,7 +7,8 @@ user_data/profiles/ och är därefter vanliga profilfiler som går att ändra.
 from __future__ import annotations
 
 from .models import MANUAL_PREFIX
-from .profiles import Profile
+from .profiles import Profile, ProfileStore
+from .state import StateStore
 
 # Kärnan: Spice It Up QoL, Jakobs städer/visuella, Kurila Large Fishery,
 # Community Patch och användarens egen lokala mod No Snow and Rain.
@@ -133,3 +134,15 @@ def default_profiles() -> list[Profile]:
             packages=[],
         ),
     ]
+
+
+def ensure_profiles(store: ProfileStore, state: StateStore) -> None:
+    """Skapar standardprofilerna en gång, om inga profiler finns än."""
+    current = state.load()
+    if current.get("builtinsSeeded") and store.list():
+        return
+    for profile in default_profiles():
+        if not store.exists(profile.slug):
+            store.save(profile)
+    current["builtinsSeeded"] = True
+    state.save(current)

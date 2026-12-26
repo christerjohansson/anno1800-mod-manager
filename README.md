@@ -2,7 +2,7 @@
 
 Ett fristående verktyg för att hantera dina Anno 1800-mods i **profiler** utanför spelet – även de 90+ paket som är nedladdade via mod.io. Du byter profil, verktyget pausar och återaktiverar paketmappar, och modsen ligger kvar installerad hela tiden. Inget avinstalleras, inget raderas och inget laddas ner igen.
 
-> **Status: 0.2.0 (etapp 2 av 4).** Kärnan är byggd, testad och verifierad mot spelet: inventering av mods, profiler, beroendekontroll, pausmekanism och loggkontroll via kommandoraden. Webb-UI och paketering (exe/installer) kommer i etapp 3–4.
+> **Status: 0.3.0 (etapp 3 av 4).** Kärnan är byggd, testad och verifierad mot spelet, och skrivbordsgränssnittet med steampunk-tema (pywebview + WebView2) är på plats. Kvar: etapp 4 – paketering till en startbar exe med installer och portabel zip.
 
 ## Så fungerar det
 
@@ -38,6 +38,30 @@ Modladdarens dokumentation nämner en aktiveringsfil (`activation.json` / `activ
 | 3b | `<spelmapp>\mods\activation.json` med två mod.io-mods | ignorerad |
 
 Spelets egen avaktivering i Mod Browser (*My Collection*) fungerar, men sparar bara i kontodata/accountdata – inga lokala filer ändras – så den kan inte styras utifrån. Därför använder verktyget pausmappar i stället, vilket är verifierat: pausade paket laddas inte, ligger kvar i `mods_disabled` och laddas inte ner igen.
+
+## Skrivbordsappen
+
+Appen är ett eget fönster (pywebview med Windows inbyggda WebView2 – ingen webbläsarflik, ingen server och ingen port). Gränssnittet är HTML/CSS/JS i `frontend\` och pratar med Python via `anno_mod_manager\api.py`. Tema: mässing, valnöt, koppar och gräddpapper; typsnitt Cinzel och Cormorant Garamond (SIL OFL).
+
+Flikar: **Mods** (paketlista med reglage, sökfält, filter, statusbrickor PÅ/AV/PAUSAD, expanderbara undermods med beroenden), **Profiler** (korten: visa, duplicera, ta bort), **Kontroll** (verifiera mot loggen) och **Om**.
+
+![Paketlistan](docs/screenshots/ui-paket.png)
+![Expanderat paket med undermods](docs/screenshots/ui-paket-expanderad.png)
+![Profiler](docs/screenshots/ui-profiler.png)
+![Kontroll mot loggen](docs/screenshots/ui-kontroll.png)
+
+- Reglagen i paketlistan ändrar profilen direkt (sparas i `user_data\profiles\`); summeringen och **Tillämpa**-knappens siffra visar vad som kommer att hända.
+- **Tillämpa profil** visar exakt vilka paket som pausas respektive återaktiveras och vägrar när spelet körs. Efteråt erbjuds **Verifiera mot loggen**.
+- **Ny profil** skapar en tom profil eller en kopia av en befintlig; **Återställ allt** tömmer `mods_disabled`.
+- Språkväxlare SV/EN i sidopanelen.
+
+Kör i utvecklingsmiljön (kräver `.venv` med `pip install -r requirements-ui.txt`):
+
+```
+.venv\Scripts\python.exe -m anno_mod_manager.gui
+```
+
+eller `anno-mod-ui.cmd`. Skärmdumparna ovan genereras om med `docs\capture_ui.py` (Playwright + Edge med en attrapp av API:t, så inget ändras).
 
 ## Kommandon
 
@@ -125,11 +149,12 @@ Miljövariabler för test: `ANNO_MODMANAGER_DOCUMENTS`, `ANNO_MODMANAGER_MODIO_R
 
 ## Utveckling
 
-Krav: Python 3.11+ (testat med 3.13), inga externa beroenden i kärnan.
+Krav: Python 3.11+ (testat med 3.13). Kärnan och CLI:t har inga externa beroenden; skrivbordsappen använder pywebview (`requirements-ui.txt`, byggverktyg i `requirements-build.txt`).
 
 ```
-py -3 -X utf8 -m unittest discover -s tests     # 86 tester
+py -3 -X utf8 -m unittest discover -s tests       # 108 tester
 py -3 run.py scan
+.venv\Scripts\python.exe -m anno_mod_manager.gui  # skrivbordsappen (utveckling)
 ```
 
 | Modul | Ansvar |
@@ -143,11 +168,13 @@ py -3 run.py scan
 | `anno_mod_manager/process.py` | Kollar om Anno 1800 kör |
 | `anno_mod_manager/logscan.py` | Tolkar `mod-loader.log` och jämför med en profil |
 | `anno_mod_manager/cli.py` | Kommandoraden |
+| `anno_mod_manager/api.py` | API-lagret som gränssnittet anropar: paketstatus, profil-CRUD, tillämpa, verifiera |
+| `anno_mod_manager/gui.py` | Skrivbordsfönstret (pywebview, enkel instans, WebView2) |
+| `frontend/` | HTML/CSS/JS, typsnitt och SVG-ikoner (steampunk-temat, i18n sv/en) |
 
 ### Plan framåt
 
-- **Etapp 3 – webb-UI:** lokal server med paketlista, sökning, kryssrutor för paket, profilväljare, konflikt- och beroendepanel, "Tillämpa", pausad-status per paket och verifieringsvy mot loggen. Samma upplägg som i Anno 1800 Seed Explorer (FastAPI + vanlig JS/CSS, svenska/engelska).
-- **Etapp 4 – paketering:** PyInstaller + Inno Setup (installer och portabel zip), tray-ikon, `user_data` bredvid exe i portabelt läge.
+- **Etapp 4 – paketering:** PyInstaller (`--onedir --windowed`, ikon och versionsinfo) → `AnnoModManager.exe` med `gui.main` som startpunkt; Inno Setup-installer + portabel zip; `user_data` i `%LOCALAPPDATA%` vid installation och bredvid exe i portabelt läge; smoke-test; CI-bygge likt Seed Explorer.
 - Möjligen: starta spelet-knapp och varning för sparfilmods.
 
 ## Begränsningar
