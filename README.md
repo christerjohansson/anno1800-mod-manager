@@ -3,7 +3,7 @@
   <br /><br />
 
   [![Version](https://img.shields.io/badge/version-1.0.1-c9a45c?style=flat-square&labelColor=1c140e)](VERSION)
-  [![Build](https://github.com/christerjohansson/anno-mod-manager/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/christerjohansson/anno-mod-manager/actions/workflows/build.yml)
+  [![Build](https://github.com/christerjohansson/anno1800-mod-manager/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/christerjohansson/anno1800-mod-manager/actions/workflows/build.yml)
   ![Python](https://img.shields.io/badge/python-3.13-4b8bbe?style=flat-square&labelColor=1c140e)
   ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-c9a45c?style=flat-square&labelColor=1c140e)
   ![UI](https://img.shields.io/badge/UI-steampunk-b5673a?style=flat-square&labelColor=1c140e)
@@ -91,7 +91,7 @@ Många mod.io-paket buntar in samma delade mods (t.ex. `shared-pools-and-definit
 
 ## Ladda ner och installera
 
-Hämta senaste versionen från [**Releases**](https://github.com/christerjohansson/anno-mod-manager/releases/latest):
+Hämta senaste versionen från [**Releases**](https://github.com/christerjohansson/anno1800-mod-manager/releases/latest):
 
 | Fil | Vad det är |
 | --- | --- |
@@ -284,7 +284,7 @@ The move is a rename on the same disk (instant), `mod.io\4169\metadata\state.jso
 
 ### Download and install
 
-Get the latest version from [**Releases**](https://github.com/christerjohansson/anno-mod-manager/releases/latest):
+Get the latest version from [**Releases**](https://github.com/christerjohansson/anno1800-mod-manager/releases/latest):
 
 | File | What it is |
 | --- | --- |
