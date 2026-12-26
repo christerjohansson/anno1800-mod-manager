@@ -2,7 +2,7 @@
   <img src="docs/logo.png" alt="Anno Mod Manager" width="840" />
   <br /><br />
 
-  [![Version](https://img.shields.io/badge/version-1.0.0-c9a45c?style=flat-square&labelColor=1c140e)](VERSION)
+  [![Version](https://img.shields.io/badge/version-1.0.1-c9a45c?style=flat-square&labelColor=1c140e)](VERSION)
   [![Build](https://github.com/christerjohansson/anno-mod-manager/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/christerjohansson/anno-mod-manager/actions/workflows/build.yml)
   ![Python](https://img.shields.io/badge/python-3.13-4b8bbe?style=flat-square&labelColor=1c140e)
   ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-c9a45c?style=flat-square&labelColor=1c140e)
@@ -95,9 +95,9 @@ Hämta senaste versionen från [**Releases**](https://github.com/christerjohanss
 
 | Fil | Vad det är |
 | --- | --- |
-| `AnnoModManager-Setup-1.0.0.exe` | Installationsprogram (per användare, ingen administratör krävs). Skapar genvägar i Startmenyn och på skrivbordet. |
-| `AnnoModManager-Portable-1.0.0.zip` | Portabel version – packa upp och dubbelklicka på `AnnoModManager.exe`. Profiler och status sparas i `user_data` bredvid exe-filen. |
-| `SHA256SUMS-1.0.0.txt` | Kontrollsummor för filerna ovan. |
+| `AnnoModManager-Setup-1.0.1.exe` | Installationsprogram (per användare, ingen administratör krävs). Skapar genvägar i Startmenyn och på skrivbordet. |
+| `AnnoModManager-Portable-1.0.1.zip` | Portabel version – packa upp och dubbelklicka på `AnnoModManager.exe`. Profiler och status sparas i `user_data` bredvid exe-filen. |
+| `SHA256SUMS-1.0.1.txt` | Kontrollsummor för filerna ovan. |
 
 **Första start:** exe-filerna är inte kodsignerade, så Windows SmartScreen kan säga *"Windows har skyddat datorn"*. Klicka **Mer information → Kör ändå**. Krav: Windows 10/11 och Microsoft Edge WebView2 Runtime (ingår i Windows 11 och i uppdaterade Windows 10; installeras annars kostnadsfritt från Microsoft).
 
@@ -288,9 +288,9 @@ Get the latest version from [**Releases**](https://github.com/christerjohansson/
 
 | File | What it is |
 | --- | --- |
-| `AnnoModManager-Setup-1.0.0.exe` | Installer (per user, no administrator needed). Creates Start Menu and desktop shortcuts. |
-| `AnnoModManager-Portable-1.0.0.zip` | Portable version – extract and double-click `AnnoModManager.exe`. Profiles and state live in `user_data` next to the exe. |
-| `SHA256SUMS-1.0.0.txt` | Checksums for the files above. |
+| `AnnoModManager-Setup-1.0.1.exe` | Installer (per user, no administrator needed). Creates Start Menu and desktop shortcuts. |
+| `AnnoModManager-Portable-1.0.1.zip` | Portable version – extract and double-click `AnnoModManager.exe`. Profiles and state live in `user_data` next to the exe. |
+| `SHA256SUMS-1.0.1.txt` | Checksums for the files above. |
 
 **First launch:** the executables are not code-signed, so Windows SmartScreen may warn you – click **More info → Run anyway**. Requirements: Windows 10/11 and the Microsoft Edge WebView2 Runtime (included in Windows 11 and up-to-date Windows 10; otherwise a free download from Microsoft).
 

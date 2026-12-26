@@ -62,6 +62,19 @@ def frontend_dir() -> Path:
     return resource_dir() / "frontend"
 
 
+def icon_path() -> Path | None:
+    """Fönsterikonen. På Windows kräver pywebview/WinForms en .ico-fil (inte .png)."""
+    candidates: list[Path] = []
+    if os.name == "nt":
+        candidates += [resource_dir() / "assets" / "icon.ico", resource_dir() / "packaging" / "icon.ico"]
+    else:
+        candidates += [frontend_dir() / "icon.png", resource_dir() / "packaging" / "icon.png"]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def _message_box(text: str, *, error: bool = False) -> None:
     if os.name == "nt":
         flags = 0x10 if error else 0x40  # MB_ICONERROR / MB_ICONINFORMATION
@@ -117,7 +130,6 @@ def main(argv: list[str] | None = None) -> int:
         _message_box(f"Gränssnittet saknas: {index}", error=True)
         return 2
 
-    icon = frontend_dir() / "icon.png"
     window = webview.create_window(
         title=APP_TITLE,
         url=index.as_uri(),
@@ -133,17 +145,40 @@ def main(argv: list[str] | None = None) -> int:
     storage = paths.data_dir / "webview"
     storage.mkdir(parents=True, exist_ok=True)
 
+    icon = icon_path()
+    start_kwargs: dict = {"debug": args.debug, "private_mode": False, "storage_path": str(storage)}
+    if icon is not None:
+        start_kwargs["icon"] = str(icon)
+
     if args.smoke_test:
         # Röktest för den paketerade exe-filen: öppnar fönstret dolt, väntar på att
         # paketlistan renderats och avslutar sedan med kod 0 (eller 1 vid fel).
+        # Samma start-argument som vanligt läge, så att även ikonen testas.
         _start_smoke_probe(window, args.smoke_report)
-        webview.start(debug=False, private_mode=False, storage_path=str(storage / "smoke"))
+        try:
+            webview.start(**start_kwargs)
+        except Exception as exc:  # noqa: BLE001
+            logging.exception("Röktestet kunde inte starta fönstret")
+            _smoke_result.update(ok=False, error=f"{type(exc).__name__}: {exc}")
+            if args.smoke_report:
+                try:
+                    Path(args.smoke_report).write_text(json.dumps(_smoke_result, ensure_ascii=False), encoding="utf-8")
+                except OSError:
+                    pass
+            return 1
         return 0 if _smoke_result.get("ok") else 1
 
-    start_kwargs: dict = {"debug": args.debug, "private_mode": False, "storage_path": str(storage)}
-    if icon.is_file():
-        start_kwargs["icon"] = str(icon)
-    webview.start(**start_kwargs)
+    try:
+        webview.start(**start_kwargs)
+    except Exception as exc:  # noqa: BLE001 – hellre ett tydligt fel än ett tyst försvinnande
+        logging.exception("Fönstret kunde inte startas")
+        _message_box(
+            "Anno Mod Manager kunde inte starta fönstret.\n"
+            f"{type(exc).__name__}: {exc}\n\n"
+            f"Detaljer finns i loggen: {paths.data_dir / 'logs' / 'app.log'}",
+            error=True,
+        )
+        return 1
     return 0
 
 
