@@ -1,0 +1,3 @@
+This file switches Anno Mod Manager into portable mode:
+profiles and state are stored in the "user_data" folder next to
+AnnoModManager.exe instead of %LOCALAPPDATA%\AnnoModManager.

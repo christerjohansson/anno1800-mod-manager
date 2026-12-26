@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
@@ -102,12 +103,38 @@ def steam_game_dir() -> Path | None:
     return None
 
 
+def is_frozen() -> bool:
+    """True när appen körs som paketerad exe (PyInstaller)."""
+    return bool(getattr(sys, "frozen", False))
+
+
+def exe_dir() -> Path:
+    """Mappen där exe-filen ligger (eller projektmappen i utvecklingsläge)."""
+    if is_frozen():
+        return Path(sys.executable).resolve().parent
+    return repo_root()
+
+
 def default_data_dir(env: Mapping[str, str] | None = None) -> Path:
-    """Verktygets egen mapp för profiler, state och backuper."""
+    """Verktygets egen mapp för profiler, state och loggar.
+
+    * Utvecklingsläge: user_data\\ i projektmappen.
+    * Paketerad och portabel (portable.flag bredvid exe): user_data\\ bredvid exe.
+    * Paketerad och installerad: %LOCALAPPDATA%\\AnnoModManager.
+    * ANNO_MODMANAGER_DATA_DIR går alltid före.
+    """
     env = os.environ if env is None else env
     override = env.get(ENV_DATA_DIR)
     if override:
         return Path(override)
+    if is_frozen():
+        base = exe_dir()
+        if (base / "portable.flag").is_file():
+            return base / "user_data"
+        local = env.get("LOCALAPPDATA")
+        if local:
+            return Path(local) / "AnnoModManager"
+        return base / "user_data"
     return repo_root() / "user_data"
 
 
